@@ -1,0 +1,39 @@
+name: bsqlite datetime regression
+on:
+  push:
+    branches: ['fix/bsqlite-datetime-space-11759']
+permissions:
+  contents: read
+concurrency:
+  group: bsqlite-datetime-11759
+  cancel-in-progress: true
+jobs:
+  datetime:
+    if: github.repository == 'OkazakiRenko/blood'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLOOD_RELEASE_REPO: anomalyco/blood
+      BLOOD_JOBS: '2'
+      BLOOD_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install pinned Blood seed
+        run: |
+          clang --version
+          jq --version
+          bash .github/release/seed.sh linux-x86_64
+      - name: Stage workspace
+        run: |
+          blood --version
+          blood load --stage-only .
+      - name: Regression 11759
+        run: blood test -k 'ISO timestamps accept SQLite whitespace' pkg/bsqlite/functions/datetime_tests.blood
+      - name: Date and time suites
+        run: blood test pkg/bsqlite/functions/datetime_tests.blood pkg/bsqlite/functions/datetime_precision_tests.blood
+      - name: Check and lint
+        run: |
+          blood check pkg/bsqlite/
+          blood lint pkg/bsqlite/functions/datetime.blood pkg/bsqlite/functions/datetime_tests.blood
