@@ -66,6 +66,19 @@ test "dt civil helpers round trip a 400 year cycle and i64 extremes" {
     assert dt_civil_is(std.i64.MAX, 25252734927768524, 7, 27)
 }
 
+test "ISO timestamps accept SQLite whitespace around the time and zone" {
+    provide { std.sys.MemFs } {
+        assert drop_sql("SELECT datetime('2024-03-01'||char(10)||'00:30'), date('2024-03-01'||char(13)||'00:30+01:00')")? ==
+            "2024-03-01 00:30:00\t2024-02-29\n"
+        assert drop_sql("SELECT time('2024-03-01'||char(11)||'12:34'), strftime('%H:%M','2024-03-01'||char(12)||'12:34')")? ==
+            "12:34:00\t12:34\n"
+        assert drop_sql("SELECT datetime('2024-03-01T'||char(11)||'00:30'||char(11)||'+01:00'||char(11)), time('12:34'||char(11)||'Z')")? ==
+            "2024-02-29 23:30:00\t12:34:00\n"
+        assert drop_sql("SELECT datetime('2024-03-01'||char(8)||'12:34') IS NULL, time('12:34'||char(14)||'Z') IS NULL")? ==
+            "1\t1\n"
+    }
+}
+
 test "date modifiers preserve whitespace outside the unit separator" {
     provide { std.sys.MemFs } {
         assert drop_sql("SELECT quote(date('2024-01-01',' +1 day')), quote(date('2024-01-01','+1 day ')), date('2024-01-01','+1  day')")? ==
